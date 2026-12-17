@@ -9,6 +9,7 @@
  * app's Connect screen.
  */
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,22 +24,46 @@ const DB_NAME = "homechore";
 const sql = (value: string | number | null) =>
   value === null ? "NULL" : typeof value === "number" ? String(value) : `'${value.replace(/'/g, "''")}'`;
 
-/** Runs SQL through `wrangler d1 execute` and returns the rows of the last statement. */
-function d1(statements: string, remote: boolean): Record<string, unknown>[] {
+// Run Wrangler's JS entry point directly with Node: no shell, so nothing in the SQL or
+// emails can be mangled by Windows quoting.
+const WRANGLER_BIN = path.join(path.dirname(createRequire(import.meta.url).resolve("wrangler/package.json")), "bin", "wrangler.js");
+
+function wrangler(args: string[]): string {
+  const res = spawnSync(process.execPath, [WRANGLER_BIN, ...args], {
+    cwd: API_DIR,
+    encoding: "utf8",
+    env: { ...process.env, WRANGLER_HIDE_BANNER: "true", CI: "true" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (res.status !== 0) throw new Error(`wrangler ${args.slice(0, 3).join(" ")} failed:\n${res.stderr || res.stdout}`);
+  return res.stdout;
+}
+
+/**
+ * `--json` output, minus any progress lines Wrangler prints first (remote
+ * execution adds lines like "├ Checking if file needs uploading").
+ */
+function parseJsonOutput(stdout: string): { results?: Record<string, unknown>[] }[] {
+  const start = stdout.search(/^\s*\[/m);
+  if (start === -1) throw new Error(`Unexpected wrangler output:\n${stdout}`);
+  return JSON.parse(stdout.slice(start));
+}
+
+const target = (remote: boolean) => (remote ? "--remote" : "--local");
+
+/** A single read query. Uses --command, because remote --file runs as a bulk import that returns no rows. */
+function d1Query(sql: string, remote: boolean): Record<string, unknown>[] {
+  const out = wrangler(["d1", "execute", DB_NAME, target(remote), "--command", sql, "--json"]);
+  return parseJsonOutput(out).at(-1)?.results ?? [];
+}
+
+/** Runs a batch of write statements from a temporary SQL file. */
+function d1Exec(statements: string, remote: boolean): void {
   const dir = mkdtempSync(path.join(tmpdir(), "homechore-"));
-  const file = path.join(dir, "query.sql");
+  const file = path.join(dir, "statements.sql");
   writeFileSync(file, statements);
   try {
-    const res = spawnSync(
-      "npx",
-      ["wrangler", "d1", "execute", DB_NAME, remote ? "--remote" : "--local", "--file", JSON.stringify(file), "--json"],
-      { cwd: API_DIR, encoding: "utf8", shell: true, stdio: ["inherit", "pipe", "pipe"] },
-    );
-    if (res.status !== 0) {
-      throw new Error(`wrangler d1 execute failed:\n${res.stderr || res.stdout}`);
-    }
-    const parsed = JSON.parse(res.stdout) as { results?: Record<string, unknown>[] }[];
-    return parsed.at(-1)?.results ?? [];
+    wrangler(["d1", "execute", DB_NAME, target(remote), "--file", file, "--json", "--yes"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -64,7 +89,7 @@ async function seed(argv: string[]) {
   if (!values.owner) throw new Error("--owner email[:Name] is required");
   if (!isValidTimeZone(values.tz)) throw new Error(`Unknown timezone: ${values.tz}`);
 
-  const existing = d1("SELECT COUNT(*) AS n FROM households;", values.remote);
+  const existing = d1Query("SELECT COUNT(*) AS n FROM households", values.remote);
   if (Number(existing[0]?.n ?? 0) > 0) {
     throw new Error("A household already exists; refusing to seed twice. Use `npm run token` to add devices.");
   }
@@ -96,7 +121,7 @@ async function seed(argv: string[]) {
        VALUES (${sql(crypto.randomUUID())}, ${sql(householdId)}, ${sql(c.title)}, ${sql(c.category)}, ${sql(c.interval.unit)}, ${c.interval.count}, ${sql(today)});`,
     );
   }
-  d1(lines.join("\n"), values.remote);
+  d1Exec(lines.join("\n"), values.remote);
 
   console.log(`\nSeeded household "${values.name}" (${values.tz}) with ${SEED_CHORES.length} chores, all due ${today}.`);
   printTokens(tokens);
@@ -113,12 +138,12 @@ async function token(argv: string[]) {
   });
   if (!values.email) throw new Error("--email is required");
   const { email } = parsePerson(values.email);
-  const users = d1(`SELECT id FROM users WHERE email = ${sql(email)};`, values.remote);
+  const users = d1Query(`SELECT id FROM users WHERE email = ${sql(email)}`, values.remote);
   const userId = users[0]?.id;
   if (typeof userId !== "string") throw new Error(`No user with email ${email}`);
 
   const plain = generateToken();
-  d1(
+  d1Exec(
     `INSERT INTO api_tokens (token_hash, user_id, label) VALUES (${sql(await hashToken(plain))}, ${sql(userId)}, ${sql(values.label ?? null)});`,
     values.remote,
   );

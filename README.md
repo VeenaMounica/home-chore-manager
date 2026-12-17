@@ -41,6 +41,24 @@ npm run web                   # quick look in a browser (development only)
 
 On the Connect screen, enter the API URL and your token. A phone on the same Wi-Fi can't reach `localhost`, so start the API with `npx wrangler dev --ip 0.0.0.0` and use your PC's LAN address, for example `http://192.168.1.20:8787`. Setting `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` pre-fills the URL.
 
+## Deploy
+
+Production API: `https://homechore-api.veenamounica.workers.dev` (D1 database `homechore`, region WEUR).
+Wrangler authenticates with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in `apps/api/.env`, which is git-ignored.
+
+```powershell
+cd apps/api
+npm run db:migrate:remote     # after adding a migration
+npm run deploy
+```
+
+Android APK (built on Expo's servers, then installed directly on the phone):
+
+```powershell
+cd apps/mobile
+npx eas-cli@latest build -p android --profile preview
+```
+
 ## API
 
 | Method | Path | |

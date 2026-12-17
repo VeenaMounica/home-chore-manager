@@ -206,7 +206,7 @@ The seed sets everything due today. On day one, use *Done on…* to backdate the
 | M1 | `packages/core`: dates, timezone, recurrence, due status + tests | **done** |
 | M2 | Workspaces restructure; `apps/api` Worker + D1 migration + seed + token auth + routes + tests | **done**: 37 API tests in the Workers runtime |
 | M3 | `apps/mobile` rebuilt in the dark design; Connect, Today, Add/Edit, History, Settings | **done**: Expo SDK 58; checked on web against the local API, and the Android bundle builds. Not yet run on a phone. |
-| M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | |
+| M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | **done**: Worker live at `homechore-api.veenamounica.workers.dev`, D1 `homechore` (WEUR) seeded with 2 members and 10 chores; app in use on Android. |
 | M5 | Morning digest: cron + Resend + digest_log + preview | |
 | M6 | Weekly digest, completion stats, push notifications via Expo | |
 | M7 | Web app, email OTP sign-in, invites (public multi-user) | later |

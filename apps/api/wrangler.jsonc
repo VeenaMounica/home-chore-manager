@@ -8,8 +8,7 @@
     {
       "binding": "DB",
       "database_name": "homechore",
-      // Replaced with the real id from `wrangler d1 create homechore` in M4.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "bc3ba8f5-2d7c-4859-a78e-83061f985676",
       "migrations_dir": "migrations"
     }
   ]
