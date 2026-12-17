@@ -7,7 +7,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and milestones.
 |---|---|
 | `packages/core` | Pure TypeScript scheduling logic: dates, timezones, recurrence, due status |
 | `apps/api` | Cloudflare Worker (Hono + D1): token auth and the chores API |
-| `apps/mobile` | Expo app. Still the legacy Firebase version; it gets rebuilt in M3 |
+| `apps/mobile` | Expo app (Android): Today list, one-tap completion, add/edit, history, settings |
+| `legacy/expo-firebase-app` | The old Firebase app, kept for reference only. Safe to delete |
 
 ## Develop
 
@@ -29,6 +30,16 @@ npm run dev                   # http://localhost:8787/api/health
 `seed` prints one API token per person. Send it as `Authorization: Bearer <token>`.
 To give someone another device: `npm run token -- --email you@example.com --label "Pixel 8"`.
 Add `--remote` to either command to run it against the production D1 database.
+
+Run the app (with the API running):
+
+```powershell
+cd apps/mobile
+npm run start                 # scan the QR code with Expo Go, or press "a" for an Android emulator
+npm run web                   # quick look in a browser (development only)
+```
+
+On the Connect screen, enter the API URL and your token. A phone on the same Wi-Fi can't reach `localhost`, so start the API with `npx wrangler dev --ip 0.0.0.0` and use your PC's LAN address, for example `http://192.168.1.20:8787`. Setting `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` pre-fills the URL.
 
 ## API
 

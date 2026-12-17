@@ -4,12 +4,14 @@
   "description": "HomeChore Manager: recurring household chores with a morning digest",
   "workspaces": [
     "packages/*",
-    "apps/api"
+    "apps/api",
+    "apps/mobile"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "dev:api": "npm run dev -w apps/api"
+    "dev:api": "npm run dev -w apps/api",
+    "dev:mobile": "npm run start -w apps/mobile"
   },
   "engines": {
     "node": ">=22"

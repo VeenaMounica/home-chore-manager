@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--prefix", "apps/api", "wrangler", "dev", "--config", "apps/api/wrangler.jsonc", "--port", "8787", "--persist-to", "apps/api/.wrangler/state"],
+      "port": 8787
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "web", "-w", "apps/mobile", "--", "--port", "8081"],
+      "port": 8081
+    }
+  ]
+}

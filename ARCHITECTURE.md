@@ -37,9 +37,9 @@ apps/api/        Cloudflare Worker: Hono routes, cron, D1 migrations, seed.     
 packages/core/   Pure TypeScript with no dependencies: dates, recurrence,
                  due status, shared types.                                     (M1, done)
 ```
-`packages/core` is consumed as TypeScript source. Metro (Expo SDK 54 understands workspaces) and Wrangler's esbuild both compile it directly, so there's no build step.
+`packages/core` is consumed as TypeScript source. Metro (Expo SDK 58 understands workspaces) and Wrangler's esbuild both compile it directly, so there's no build step.
 
-The old Expo app now lives in `apps/mobile` but is left out of the npm workspaces until it is rebuilt in M3.
+The old Firebase app is kept in `legacy/expo-firebase-app` for reference only (outside the workspaces), and can be deleted.
 
 ## Auth (phase 1): personal API tokens
 Cloudflare Access is built around browser cookies and doesn't fit a native app well, so phase 1 uses per-user bearer tokens:
@@ -155,7 +155,7 @@ The hourly cron (`0 * * * *`, UTC) works out each household's local hour.
 - **Until a domain is verified,** the recipient list is limited to the Resend account email, controlled by the `DIGEST_ALLOWLIST` var.
 
 ## Mobile app (M3)
-- **Stack:** Expo SDK 54, Expo Router (file-based: `(app)/index` Today, `chore/[id]`, `chore/new`, `settings`, `connect`), TanStack Query, `expo-secure-store`, `expo-haptics`, `lucide-react-native` for icons, Inter via `@expo-google-fonts/inter`.
+- **Stack:** Expo SDK 58, Expo Router (file-based: `index` Today, `chore/[id]`, `chore/new`, `settings`, `connect`), TanStack Query, `expo-secure-store`, `expo-haptics`, `@expo/vector-icons` (Material Community) for icons, Inter via `@expo-google-fonts/inter`.
 - **One-tap completion:**
   - Tapping the ring on the right of a row completes the chore. It's optimistic (the row animates out of Overdue/Today), comes with a light haptic, and shows a 5-second **Undo** snackbar.
   - Long-press opens a sheet: *Done on…* (backdate) · *Skip* · *Postpone 1/3/7 days* · *Edit*.
@@ -205,7 +205,7 @@ The seed sets everything due today. On day one, use *Done on…* to backdate the
 | M0 | done: git connected to GitHub, `legacy-expo-firebase` tag, `.env` untracked | **done** |
 | M1 | `packages/core`: dates, timezone, recurrence, due status + tests | **done** |
 | M2 | Workspaces restructure; `apps/api` Worker + D1 migration + seed + token auth + routes + tests | **done**: 37 API tests in the Workers runtime |
-| M3 | `apps/mobile` rebuilt in the dark design; Connect, Today, Add/Edit, History, Settings | |
+| M3 | `apps/mobile` rebuilt in the dark design; Connect, Today, Add/Edit, History, Settings | **done**: Expo SDK 58; checked on web against the local API, and the Android bundle builds. Not yet run on a phone. |
 | M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | |
 | M5 | Morning digest: cron + Resend + digest_log + preview | |
 | M6 | Weekly digest, completion stats, push notifications via Expo | |

@@ -1,37 +1,38 @@
 {
   "expo": {
-    "name": "home-chore-manager",
-    "slug": "home-chore-manager",
+    "name": "HomeChore",
+    "slug": "homechore",
     "version": "1.0.0",
+    "scheme": "homechore",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E0F11",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "ios": {
-      "supportsTablet": true
+      "backgroundColor": "#0E0F11"
     },
     "android": {
+      "package": "com.homechore.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0E0F11"
       },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.homechoremanager"
+      "edgeToEdgeEnabled": true
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
     },
     "plugins": [
+      "expo-router",
       "expo-secure-store",
+      "expo-font",
       "@react-native-community/datetimepicker"
     ],
-    "scheme": "exp",
-    "platforms": ["ios", "android", "web"]
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

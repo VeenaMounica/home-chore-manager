@@ -262,3 +262,10 @@ describe("household settings", () => {
     expect((await api("GET", "/api/me", { token: f.ownerToken })).body.today).toBe("2026-12-16");
   });
 });
+
+describe("CORS", () => {
+  it("answers preflight requests without a token", async () => {
+    const res = await api("OPTIONS", "/api/chores");
+    expect(res.status).toBe(204);
+  });
+});
