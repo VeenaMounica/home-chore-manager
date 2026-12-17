@@ -1,0 +1,66 @@
+import { CHORE_CATEGORIES, INTERVAL_UNITS, MAX_INTERVAL_COUNT, isLocalDate, isValidTimeZone } from "@homechore/core";
+import type { Context } from "hono";
+import { z } from "zod";
+import { ApiError } from "./errors";
+
+export const localDate = z.string().refine(isLocalDate, "Expected a date as YYYY-MM-DD");
+
+export const interval = z.strictObject({
+  unit: z.enum(INTERVAL_UNITS as ["day", "week", "month"]),
+  count: z.number().int().min(1).max(MAX_INTERVAL_COUNT),
+});
+
+const title = z.string().trim().min(1, "Title is required").max(100);
+const notes = z.string().trim().max(1000).nullable();
+const category = z.enum(CHORE_CATEGORIES).nullable();
+
+export const createChoreBody = z.strictObject({
+  title,
+  category: category.optional(),
+  notes: notes.optional(),
+  interval,
+  lastDoneOn: localDate.optional(),
+  firstDueOn: localDate.optional(),
+});
+
+export const updateChoreBody = z
+  .strictObject({
+    title: title.optional(),
+    category: category.optional(),
+    notes: notes.optional(),
+    interval: interval.optional(),
+    isActive: z.boolean().optional(),
+    nextDueDate: localDate.optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, "Nothing to update");
+
+export const completeBody = z.strictObject({
+  completedOn: localDate.optional(),
+  note: z.string().trim().max(500).optional(),
+});
+
+export const postponeBody = z.strictObject({
+  days: z.number().int().min(1).max(MAX_INTERVAL_COUNT),
+});
+
+export const updateHouseholdBody = z
+  .strictObject({
+    name: z.string().trim().min(1).max(80).optional(),
+    timezone: z.string().refine(isValidTimeZone, "Unknown timezone").optional(),
+    digestHour: z.number().int().min(0).max(23).optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, "Nothing to update");
+
+/** Parses a JSON body (an empty body counts as `{}`) against a schema. */
+export async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
+  const text = await c.req.text();
+  let raw: unknown = {};
+  if (text.trim() !== "") {
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new ApiError(400, "invalid_json", "Request body is not valid JSON");
+    }
+  }
+  return schema.parse(raw);
+}

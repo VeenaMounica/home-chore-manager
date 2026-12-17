@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "homechore-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "homechore",
+      // Replaced with the real id from `wrangler d1 create homechore` in M4.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // M5 adds: "triggers": { "crons": ["0 * * * *"] }, vars for Resend, and the RESEND_API_KEY secret.
+}

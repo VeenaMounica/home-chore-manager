@@ -39,7 +39,7 @@ packages/core/   Pure TypeScript with no dependencies: dates, recurrence,
 ```
 `packages/core` is consumed as TypeScript source. Metro (Expo SDK 54 understands workspaces) and Wrangler's esbuild both compile it directly, so there's no build step.
 
-Until the restructure in M2, the old Expo app stays at the repo root and is left alone.
+The old Expo app now lives in `apps/mobile` but is left out of the npm workspaces until it is rebuilt in M3.
 
 ## Auth (phase 1): personal API tokens
 Cloudflare Access is built around browser cookies and doesn't fit a native app well, so phase 1 uses per-user bearer tokens:
@@ -86,6 +86,7 @@ CREATE TABLE chores (
   interval_count INTEGER NOT NULL CHECK (interval_count BETWEEN 1 AND 365),
   next_due_date TEXT NOT NULL,                         -- YYYY-MM-DD, household-local
   last_completed_on TEXT,
+  version INTEGER NOT NULL DEFAULT 0,                  -- optimistic concurrency guard
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -128,7 +129,8 @@ CREATE TABLE digest_log (
 
 Presets: daily = 1 day, weekly = 1 week, biweekly = 2 weeks, monthly = 1 month. Custom = any unit × 1–365.
 
-## API (M2)
+## API (M2, built; the exact contract is in README.md)
+
 ```
 GET    /api/me                          user + household
 GET    /api/chores                      active chores with due status, sorted by urgency
@@ -200,9 +202,9 @@ The seed sets everything due today. On day one, use *Done on…* to backdate the
 ## Milestones (revised)
 | # | Milestone | Status |
 |---|---|---|
-| M0 | `git init` + tag the legacy code; `.env` into `.gitignore` | todo (before M2 moves files) |
+| M0 | done: git connected to GitHub, `legacy-expo-firebase` tag, `.env` untracked | **done** |
 | M1 | `packages/core`: dates, timezone, recurrence, due status + tests | **done** |
-| M2 | Workspaces restructure; `apps/api` Worker + D1 migration + seed + token auth + routes + tests | next |
+| M2 | Workspaces restructure; `apps/api` Worker + D1 migration + seed + token auth + routes + tests | **done**: 37 API tests in the Workers runtime |
 | M3 | `apps/mobile` rebuilt in the dark design; Connect, Today, Add/Edit, History, Settings | |
 | M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | |
 | M5 | Morning digest: cron + Resend + digest_log + preview | |
