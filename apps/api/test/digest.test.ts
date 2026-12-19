@@ -1,9 +1,9 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderDigest, type DigestChore } from "../src/digest/render";
-import { runDailyDigests } from "../src/digest/run";
+import { runDigests, type DigestKind } from "../src/digest/run";
 import { resendSender, type OutgoingEmail } from "../src/digest/send";
-import { api, createChore, createFixture, fakeSender, mail, outbox, setNow, type Fixture } from "./helpers";
+import { api, createChore, createFixture, fakePusher, fakeSender, mail, outbox, pushbox, pushes, setNow, type Fixture } from "./helpers";
 
 const weekly = { unit: "week", count: 1 } as const;
 const TODAY = "2026-12-17";
@@ -12,7 +12,9 @@ let f: Fixture;
 beforeEach(async () => {
   setNow("2026-12-17T07:00:00Z");
   outbox.length = 0;
+  pushbox.length = 0;
   mail.failFor.clear();
+  pushes.gone.clear();
   f = await createFixture();
 });
 
@@ -20,14 +22,18 @@ const ownerEmail = () => `owner-${f.householdId.slice(0, 8)}@example.com`;
 const memberEmail = () => `member-${f.householdId.slice(0, 8)}@example.com`;
 const mine = () => outbox.filter((e) => e.to === ownerEmail() || e.to === memberEmail());
 
-async function run(iso: string, sender = fakeSender) {
-  const outcomes = await runDailyDigests(env, new Date(iso), sender);
-  return outcomes.find((o) => o.householdId === f.householdId);
+async function runAll(iso: string, { withEmail = true } = {}) {
+  const outcomes = await runDigests(env, new Date(iso), { sender: withEmail ? fakeSender : undefined, pusher: fakePusher });
+  return outcomes.filter((o) => o.householdId === f.householdId);
+}
+async function run(iso: string, kind: DigestKind = "daily") {
+  const { householdId: _h, kind: _k, ...rest } = (await runAll(iso)).find((o) => o.kind === kind)!;
+  return rest;
 }
 
-async function logRow() {
-  return env.DB.prepare("SELECT * FROM digest_log WHERE household_id = ?")
-    .bind(f.householdId)
+async function logRow(kind: DigestKind = "daily") {
+  return env.DB.prepare("SELECT * FROM digest_log WHERE household_id = ? AND kind = ?")
+    .bind(f.householdId, kind)
     .first<{ status: string; error: string | null; resend_id: string | null; local_date: string }>();
 }
 
@@ -105,10 +111,10 @@ describe("resendSender", () => {
   });
 });
 
-describe("runDailyDigests", () => {
+describe("daily email", () => {
   it("does nothing before the household's digest hour", async () => {
     await seedDueChores();
-    expect(await run("2026-12-17T05:30:00Z")).toEqual({ householdId: f.householdId, result: "not_due" }); // 06:30 Berlin
+    expect(await run("2026-12-17T05:30:00Z")).toEqual({ result: "not_due" }); // 06:30 Berlin
     expect(mine()).toHaveLength(0);
     expect(await logRow()).toBeNull();
   });
@@ -116,7 +122,7 @@ describe("runDailyDigests", () => {
   it("sends one email per member at the digest hour, then never again that day", async () => {
     await seedDueChores();
     const first = await run("2026-12-17T06:00:00Z"); // 07:00 Berlin
-    expect(first).toEqual({ householdId: f.householdId, result: "sent", sent: 2, errors: [] });
+    expect(first).toEqual({ result: "sent", sent: 2, errors: [] });
     expect(mine().map((e) => e.to).sort()).toEqual([memberEmail(), ownerEmail()].sort());
     expect(mine()[0]!.subject).toBe("2 chores to do today (1 overdue)");
     expect(mine()[0]!.from).toBe(env.MAIL_FROM);
@@ -125,13 +131,13 @@ describe("runDailyDigests", () => {
     );
     expect(await logRow()).toMatchObject({ status: "sent", local_date: TODAY, error: null });
 
-    expect(await run("2026-12-17T07:00:00Z")).toEqual({ householdId: f.householdId, result: "already_handled" });
+    expect(await run("2026-12-17T07:00:00Z")).toEqual({ result: "already_handled" });
     expect(mine()).toHaveLength(2);
   });
 
   it("skips (and records it) when nothing is due", async () => {
     await createChore(f.ownerToken, { title: "Later", interval: weekly, firstDueOn: "2026-12-20" });
-    expect(await run("2026-12-17T06:00:00Z")).toEqual({ householdId: f.householdId, result: "skipped", reason: "nothing due" });
+    expect(await run("2026-12-17T06:00:00Z")).toEqual({ result: "skipped", reason: "nothing due" });
     expect(await logRow()).toMatchObject({ status: "skipped" });
     expect(await run("2026-12-17T07:00:00Z")).toMatchObject({ result: "already_handled" });
     expect(mine()).toHaveLength(0);
@@ -180,8 +186,8 @@ describe("runDailyDigests", () => {
 
   it("fails (and retries later) when no Resend key is configured", async () => {
     await seedDueChores();
-    const outcomes = await runDailyDigests(env, new Date("2026-12-17T06:00:00Z"));
-    expect(outcomes.find((o) => o.householdId === f.householdId)).toMatchObject({
+    const outcomes = await runAll("2026-12-17T06:00:00Z", { withEmail: false });
+    expect(outcomes.find((o) => o.kind === "daily")).toMatchObject({
       result: "failed",
       errors: ["RESEND_API_KEY is not set"],
     });
@@ -192,7 +198,7 @@ describe("runDailyDigests", () => {
 describe("digest endpoints", () => {
   it("previews today's digest without sending it", async () => {
     let res = await api("POST", "/api/digest/preview", { token: f.memberToken });
-    expect(res).toEqual({ status: 200, body: { today: TODAY, email: null } });
+    expect(res).toEqual({ status: 200, body: { today: TODAY, kind: "daily", email: null } });
 
     await seedDueChores();
     res = await api("POST", "/api/digest/preview", { token: f.memberToken });

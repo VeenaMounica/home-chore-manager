@@ -101,7 +101,7 @@ async function seed(argv: string[]) {
   const householdId = crypto.randomUUID();
   const today = todayIn(values.tz);
   const lines: string[] = [
-    `INSERT INTO households (id, name, timezone) VALUES (${sql(householdId)}, ${sql(values.name)}, ${sql(values.tz)});`,
+    `INSERT INTO households (id, name, timezone, weekly_digest_dow) VALUES (${sql(householdId)}, ${sql(values.name)}, ${sql(values.tz)}, 0);`,
   ];
   const tokens: { email: string; token: string }[] = [];
 

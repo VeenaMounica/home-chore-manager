@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { createApp } from "../src/app";
+import type { PushMessage, Pusher } from "../src/digest/push";
 import type { OutgoingEmail, Sender } from "../src/digest/send";
 import { generateToken, hashToken } from "../src/lib/tokens";
 
@@ -18,7 +19,17 @@ export const fakeSender: Sender = async (email) => {
   return { ok: true, id: `email-${outbox.length}` };
 };
 
-const app = createApp({ now: () => clock.now, sender: fakeSender });
+/** Fake push sender: records every message; tokens in `gone` report DeviceNotRegistered. */
+export const pushbox: PushMessage[] = [];
+export const pushes = { gone: new Set<string>() };
+export const fakePusher: Pusher = async (messages) =>
+  messages.map((m) => {
+    if (pushes.gone.has(m.to)) return { ok: false, error: "DeviceNotRegistered", unregistered: true };
+    pushbox.push(m);
+    return { ok: true, id: `ticket-${pushbox.length}` };
+  });
+
+const app = createApp({ now: () => clock.now, sender: fakeSender, pusher: fakePusher });
 
 export interface Fixture {
   householdId: string;

@@ -55,6 +55,11 @@ npx wrangler secret put RESEND_API_KEY   # once; the morning digest needs it
 
 The digest goes out at the household's `digestHour` (default 07:00 local; an hourly cron checks). Until a domain is verified in Resend, it only reaches the Resend account's own email address.
 
+Push notifications on Android go through Firebase Cloud Messaging. One-time setup:
+1. In the [Firebase console](https://console.firebase.google.com), create a project and add an Android app with package `com.homechore.app`. Download `google-services.json` into `apps/mobile/` (it's git-ignored).
+2. Hand it to EAS as a secret file: `npx eas-cli@latest env:create --environment preview --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret` (from `apps/mobile`).
+3. Firebase → Project settings → Service accounts → Generate new private key. Then upload it with `npx eas-cli@latest credentials -p android` → preview → Google Service Account → FCM V1. Don't commit this key.
+
 Android APK (built on Expo's servers, then installed directly on the phone):
 
 ```powershell
@@ -78,6 +83,10 @@ npx eas-cli@latest build -p android --profile preview
 | GET | `/api/chores/:id/completions` | history, newest first (`?limit=`) |
 | DELETE | `/api/completions/:id` | undo: restores the previous due date exactly |
 | POST | `/api/digest/preview` | today's digest email (`email: null` if nothing is due), not sent |
-| POST | `/api/digest/test` | sends today's digest to the caller now; 409 if nothing is due |
+| POST | `/api/digest/test` | sends today's digest to the caller now; 409 if nothing is due (`?kind=weekly` works for both) |
+| PATCH | `/api/me` | `{emailDigest?, displayName?}` for the caller |
+| POST / DELETE | `/api/push-tokens` | `{token, platform}` / `{token}`: this phone's Expo push token |
+| POST | `/api/push/test` | pushes to the caller's phones now |
+| GET | `/api/stats` | `?days=7\|30\|90`: handled, byMember, onTime, active, overdue, suggestions |
 
 Errors look like `{ "error": { "code", "message", "details?" } }`. Status codes: 400 invalid input, 401 bad token, 404 not found, and 409 when someone else changed the chore at the same moment (refresh and retry).

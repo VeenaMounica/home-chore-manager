@@ -1,15 +1,17 @@
 import { isValidTimeZone } from "@homechore/core";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useMe, useUpdateHousehold } from "../src/api/hooks";
+import { useMe, useTestPush, useUpdateHousehold, useUpdateMe } from "../src/api/hooks";
 import { useSnackbar } from "../src/components/Snackbar";
-import { Button, Centered, Divider, Field, Icon, Text, TextField } from "../src/components/ui";
+import { Button, Centered, Chip, Divider, Field, Icon, Text, TextField } from "../src/components/ui";
+import { disablePush, enablePush, pushSupported, storedPushToken } from "../src/push";
 import { useSession } from "../src/session";
 import { colors, radius, space } from "../src/theme";
 
 const pad = (h: number) => `${String(h).padStart(2, "0")}:00`;
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -18,6 +20,29 @@ export default function SettingsScreen() {
   const { session, disconnect } = useSession();
   const { data: me, isPending } = useMe();
   const update = useUpdateHousehold();
+  const updateMe = useUpdateMe();
+  const testPush = useTestPush();
+  const [pushOn, setPushOn] = useState<boolean | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    void storedPushToken().then((t) => setPushOn(!!t));
+  }, []);
+
+  const togglePush = async (on: boolean) => {
+    if (!session) return;
+    setPushBusy(true);
+    try {
+      if (on) await enablePush(session);
+      else await disablePush(session);
+      setPushOn(on);
+      snackbar({ message: on ? "Morning notifications on for this phone." : "Morning notifications off." });
+    } catch (e) {
+      snackbar({ message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setPushBusy(false);
+    }
+  };
   const [name, setName] = useState("");
   const [timezone, setTimezone] = useState("");
 
@@ -66,7 +91,7 @@ export default function SettingsScreen() {
         />
       )}
 
-      <Field label="Morning email" hint="A digest of what's due, sent once a day (from milestone 5).">
+      <Field label="Morning" hint="When the reminder and the email go out, on days something is due.">
         <View style={styles.stepper}>
           <Pressable onPress={() => setHour(h.digestHour - 1)} hitSlop={8} style={styles.stepButton} accessibilityLabel="Earlier">
             <Icon name="chevron-left" size={22} color={colors.text} />
@@ -77,6 +102,60 @@ export default function SettingsScreen() {
           <Pressable onPress={() => setHour(h.digestHour + 1)} hitSlop={8} style={styles.stepButton} accessibilityLabel="Later">
             <Icon name="chevron-right" size={22} color={colors.text} />
           </Pressable>
+        </View>
+      </Field>
+
+      <Field
+        label="Reminders for you"
+        hint={pushSupported ? undefined : "Phone notifications work in the Android app."}
+      >
+        <View style={styles.list}>
+          {pushSupported && (
+            <>
+              <ToggleRow
+                icon="bell-outline"
+                title="Notification on this phone"
+                detail="What's due, each morning."
+                value={!!pushOn}
+                disabled={pushOn === null || pushBusy}
+                onChange={(v) => void togglePush(v)}
+              />
+              <Divider />
+            </>
+          )}
+          <ToggleRow
+            icon="email-outline"
+            title="Morning email"
+            detail={me.user.email}
+            value={me.user.emailDigest}
+            disabled={updateMe.isPending}
+            onChange={(emailDigest) =>
+              updateMe.mutate({ emailDigest }, { onError: (e) => snackbar({ message: e.message }) })
+            }
+          />
+        </View>
+        {pushSupported && pushOn && (
+          <Button
+            title="Send a test notification"
+            kind="ghost"
+            icon="send-outline"
+            loading={testPush.isPending}
+            onPress={() =>
+              testPush.mutate(undefined, {
+                onSuccess: (r) => snackbar({ message: `Sent to ${r.devices === 1 ? "this phone" : `${r.devices} phones`}.` }),
+                onError: (e) => snackbar({ message: e.message }),
+              })
+            }
+          />
+        )}
+      </Field>
+
+      <Field label="Weekly recap" hint="An email with what got done and what's coming, at the morning hour.">
+        <View style={styles.days}>
+          <Chip label="Off" selected={h.weeklyDigestDow === null} onPress={() => update.mutate({ weeklyDigestDow: null })} />
+          {DAYS.map((d, i) => (
+            <Chip key={d} label={d} selected={h.weeklyDigestDow === i} onPress={() => update.mutate({ weeklyDigestDow: i })} />
+          ))}
         </View>
       </Field>
 
@@ -94,6 +173,8 @@ export default function SettingsScreen() {
                   </Text>
                   <Text variant="meta">{m.email}</Text>
                 </View>
+                {m.pushDevices > 0 && <Icon name="bell-outline" size={16} color={colors.textFaint} />}
+                {!m.emailDigest && <Icon name="email-off-outline" size={16} color={colors.textFaint} />}
                 <Text variant="meta">{m.role}</Text>
               </View>
             </View>
@@ -107,6 +188,7 @@ export default function SettingsScreen() {
           kind="danger"
           icon="link-variant"
           onPress={async () => {
+            await disablePush(session);
             await disconnect();
             router.replace("/connect");
           }}
@@ -116,7 +198,42 @@ export default function SettingsScreen() {
   );
 }
 
+function ToggleRow({
+  icon,
+  title,
+  detail,
+  value,
+  disabled,
+  onChange,
+}: {
+  icon: React.ComponentProps<typeof Icon>["name"];
+  title: string;
+  detail?: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <View style={styles.member}>
+      <Icon name={icon} />
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyRegular">{title}</Text>
+        {detail && <Text variant="meta">{detail}</Text>}
+      </View>
+      <Switch
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        trackColor={{ false: colors.border, true: colors.done }}
+        thumbColor={colors.text}
+        accessibilityLabel={title}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  days: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   content: { padding: space.xl, gap: space.xxl },
   stepper: {
     flexDirection: "row",

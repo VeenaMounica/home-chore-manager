@@ -12,12 +12,22 @@ import { useCallback } from "react";
 import { LayoutAnimation } from "react-native";
 import { useSession } from "../session";
 import { ApiRequestError, apiRequest } from "./client";
-import type { ChoreDto, ChoreInput, ChoresResponse, CompleteResponse, CompletionDto, Household, MeResponse } from "./types";
+import type {
+  ChoreDto,
+  ChoreInput,
+  ChoresResponse,
+  CompleteResponse,
+  CompletionDto,
+  Household,
+  MeResponse,
+  StatsResponse,
+} from "./types";
 
 export const keys = {
   me: ["me"] as const,
   chores: ["chores"] as const,
   history: (id: string) => ["history", id] as const,
+  stats: ["stats"] as const,
 };
 
 /** Bound API caller. A 401 means the token was revoked, so it disconnects. */
@@ -58,6 +68,17 @@ export function useChores() {
 export function useChore(id: string) {
   const { data, ...rest } = useChores();
   return { ...rest, data: data?.chores.find((c) => c.id === id), today: data?.today };
+}
+
+/** Household stats for the last `days` days (7, 30 or 90). */
+export function useStats(days: 7 | 30 | 90) {
+  const api = useApi();
+  const { session } = useSession();
+  return useQuery({
+    queryKey: [...keys.stats, days],
+    queryFn: () => api<StatsResponse>("GET", `/api/stats?days=${days}`),
+    enabled: !!session,
+  });
 }
 
 export function useHistory(id: string) {
@@ -104,6 +125,7 @@ async function optimistic(
 
 function settle(qc: QueryClient, id?: string) {
   void qc.invalidateQueries({ queryKey: keys.chores });
+  void qc.invalidateQueries({ queryKey: keys.stats });
   if (id) void qc.invalidateQueries({ queryKey: keys.history(id) });
 }
 
@@ -205,7 +227,7 @@ export function useUpdateHousehold() {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<Pick<Household, "name" | "timezone" | "digestHour">>) =>
+    mutationFn: (patch: Partial<Pick<Household, "name" | "timezone" | "digestHour" | "weeklyDigestDow">>) =>
       api<{ household: Household }>("PATCH", "/api/household", patch),
     onSuccess: (res) =>
       qc.setQueryData<MeResponse>(keys.me, (prev) => (prev ? { ...prev, household: res.household } : prev)),
@@ -214,4 +236,20 @@ export function useUpdateHousehold() {
       void qc.invalidateQueries({ queryKey: keys.chores });
     },
   });
+}
+
+/** The caller's own settings (digest email on/off). */
+export function useUpdateMe() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: { emailDigest?: boolean; displayName?: string }) => api<MeResponse>("PATCH", "/api/me", patch),
+    onSuccess: (me) => qc.setQueryData(keys.me, me),
+  });
+}
+
+/** Sends the morning push to this user's phones now. */
+export function useTestPush() {
+  const api = useApi();
+  return useMutation({ mutationFn: () => api<{ devices: number; title: string }>("POST", "/api/push/test") });
 }

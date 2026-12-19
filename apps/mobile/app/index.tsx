@@ -104,6 +104,7 @@ function Today() {
               <Text variant="meta">{formatLong(data.today)}</Text>
               <Text variant="display">{summary}</Text>
             </View>
+            <IconButton icon="chart-arc" label="Insights" color={colors.textMuted} onPress={() => router.push("/insights")} />
             <IconButton icon="cog-outline" label="Settings" color={colors.textMuted} onPress={() => router.push("/settings")} />
           </View>
         }

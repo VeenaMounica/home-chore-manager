@@ -1,4 +1,5 @@
 import type { LocalDate } from "@homechore/core";
+import type { Pusher } from "./digest/push";
 import type { Sender } from "./digest/send";
 
 export interface Bindings {
@@ -33,4 +34,6 @@ export interface AppOptions {
   now?: () => Date;
   /** Email sender override for tests. */
   sender?: Sender;
+  /** Push sender override for tests. */
+  pusher?: Pusher;
 }

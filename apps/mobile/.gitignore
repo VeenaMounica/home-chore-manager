@@ -3,3 +3,6 @@ dist/
 expo-env.d.ts
 /android
 /ios
+
+# Firebase (FCM) config for push. Never commit it: EAS gets it as the GOOGLE_SERVICES_JSON file variable.
+google-services.json

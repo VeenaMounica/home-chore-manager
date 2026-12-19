@@ -6,6 +6,7 @@ import { ApiError, errorHandler } from "./lib/errors";
 import { chores } from "./routes/chores";
 import { digestRoutes } from "./routes/digest";
 import { household } from "./routes/household";
+import { stats } from "./routes/stats";
 
 export function createApp(options: AppOptions = {}) {
   const app = new Hono<AppEnv>();
@@ -25,7 +26,8 @@ export function createApp(options: AppOptions = {}) {
   app.use("/api/*", requireAuth(options));
   app.route("/api", household);
   app.route("/api", chores);
-  app.route("/api", digestRoutes(options.sender));
+  app.route("/api", stats);
+  app.route("/api", digestRoutes(options));
 
   return app;
 }

@@ -48,8 +48,26 @@ export const updateHouseholdBody = z
     name: z.string().trim().min(1).max(80).optional(),
     timezone: z.string().refine(isValidTimeZone, "Unknown timezone").optional(),
     digestHour: z.number().int().min(0).max(23).optional(),
+    /** 0 = Sunday … 6 = Saturday; null turns the weekly recap off. */
+    weeklyDigestDow: z.number().int().min(0).max(6).nullable().optional(),
   })
   .refine((b) => Object.keys(b).length > 0, "Nothing to update");
+
+export const updateMeBody = z
+  .strictObject({
+    displayName: z.string().trim().min(1).max(60).optional(),
+    emailDigest: z.boolean().optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, "Nothing to update");
+
+const expoPushToken = z.string().regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, "Expected an Expo push token").max(200);
+
+export const registerPushBody = z.strictObject({
+  token: expoPushToken,
+  platform: z.enum(["android", "ios"]),
+});
+
+export const unregisterPushBody = z.strictObject({ token: expoPushToken });
 
 /** Parses a JSON body (an empty body counts as `{}`) against a schema. */
 export async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {

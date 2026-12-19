@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { AppState, Platform, UIManager } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SnackbarProvider } from "../src/components/Snackbar";
-import { SessionProvider } from "../src/session";
+import { refreshPush } from "../src/push";
+import { SessionProvider, useSession } from "../src/session";
 import { colors, fonts } from "../src/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -32,6 +33,15 @@ const theme = {
   },
 };
 
+/** Keeps this phone's push registration fresh (tokens rotate; the server drops dead ones). */
+function PushRefresher() {
+  const { session } = useSession();
+  useEffect(() => {
+    if (session) void refreshPush(session);
+  }, [session]);
+  return null;
+}
+
 export default function RootLayout() {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }),
@@ -50,6 +60,7 @@ export default function RootLayout() {
           <ThemeProvider value={theme}>
             <SnackbarProvider>
               <StatusBar style="light" />
+              <PushRefresher />
               <Stack
                 screenOptions={{
                   headerStyle: { backgroundColor: colors.bg },
@@ -65,6 +76,7 @@ export default function RootLayout() {
                 <Stack.Screen name="chore/new" options={{ title: "New chore", presentation: "modal" }} />
                 <Stack.Screen name="chore/[id]" options={{ title: "" }} />
                 <Stack.Screen name="settings" options={{ title: "Settings" }} />
+                <Stack.Screen name="insights" options={{ title: "Insights" }} />
               </Stack>
             </SnackbarProvider>
           </ThemeProvider>

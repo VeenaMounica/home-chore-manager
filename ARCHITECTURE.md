@@ -113,7 +113,7 @@ CREATE TABLE digest_log (
   PRIMARY KEY (household_id, kind, local_date)
 );
 ```
-**Later, for push notifications:** a `push_tokens (user_id, expo_push_token, platform)` table. The same hourly cron would also send a push through Expo's push API.
+**M6 (`0002_weekly_push.sql`):** a `push_tokens (token PK, user_id, platform, last_sent_at)` table; `digest_log.kind` also allows `'push'` (the table is rebuilt, since SQLite can't alter a CHECK); existing households get the weekly recap on Sunday (`weekly_digest_dow = 0`).
 
 ## Scheduling rules (implemented in `packages/core`)
 | Action | Result |
@@ -142,9 +142,13 @@ POST   /api/chores/:id/skip
 POST   /api/chores/:id/postpone         {days}
 DELETE /api/completions/:id             undo
 GET    /api/chores/:id/history?limit=
-PATCH  /api/household                   timezone, digest_hour
+PATCH  /api/household                   timezone, digest_hour, weekly_digest_dow
+PATCH  /api/me                          own emailDigest / displayName
+POST   /api/push-tokens, DELETE same     register / unregister this phone
+GET    /api/stats?days=7|30|90          handled, shared, on time, overdue now, rhythm suggestions
 POST   /api/digest/preview              renders today's email without sending it
-POST   /api/digest/test                 sends today's email to the caller only (doesn't touch digest_log)
+POST   /api/digest/test                 sends today's email to the caller only (doesn't touch digest_log); ?kind=weekly for the recap
+POST   /api/push/test                   pushes to the caller's phones now
 ```
 Writes run inside `env.DB.batch()`, so the completion row and the chore update commit together.
 
@@ -155,6 +159,12 @@ The hourly cron (`0 * * * *`, UTC) works out each household's local hour.
 - **Recipients:** members with `email_digest = 1`, **one email each**, with `Idempotency-Key: household:daily:date:userId`. One rejected address doesn't block the others: if at least one send succeeds the row is 'sent' (failures are kept in `digest_log.error`), so nobody gets a second copy.
 - **Until a domain is verified,** Resend (`onboarding@resend.dev`) only delivers to the Resend account email. Sends to anyone else fail and are recorded; nothing else breaks. After verifying a domain, change `MAIL_FROM` in `wrangler.jsonc` and redeploy.
 - **Config:** `MAIL_FROM` var in `wrangler.jsonc`; `RESEND_API_KEY` is a Worker secret. Without the key the cron records 'failed' and retries each hour.
+
+## Push, weekly recap and stats (M6)
+- **Three jobs per household per day**, each with its own `digest_log` claim: `daily` (email), `push` and, on `weekly_digest_dow`, `weekly` (email). They succeed or fail independently, so a failed email retrying next hour never repeats a push.
+- **Push:** the app gets an Expo push token (needs FCM on Android: `google-services.json` in the build, FCM v1 key uploaded to Expo) and registers it. The cron sends one push per registered phone through `https://exp.host/--/api/v2/push/send` on the `digest` Android channel. Tokens Expo reports as `DeviceNotRegistered` are deleted. The app re-registers on launch.
+- **Weekly recap:** last 7 days (count, on time, how it was shared, what got done) + still open + coming up in the next 7 days + "worth adjusting".
+- **Stats, framed around mental load, not scorekeeping:** "handled" (things nobody had to keep in their head), how it was shared, on track right now, and **rhythm suggestions**. `rhythmOf` (core) takes the median of the last 6 gaps between completions and suggests a tidier interval when it's ≥25% and ≥2 days off the set one, e.g. towels set to every 5 days but done weekly. One tap applies it, so the app stops nagging about chores that are fine. No streaks.
 
 ## Mobile app (M3)
 - **Stack:** Expo SDK 58, Expo Router (file-based: `index` Today, `chore/[id]`, `chore/new`, `settings`, `connect`), TanStack Query, `expo-secure-store`, `expo-haptics`, `@expo/vector-icons` (Material Community) for icons, Inter via `@expo-google-fonts/inter`.
@@ -210,5 +220,5 @@ The seed sets everything due today. On day one, use *Done on…* to backdate the
 | M3 | `apps/mobile` rebuilt in the dark design; Connect, Today, Add/Edit, History, Settings | **done**: Expo SDK 58; checked on web against the local API, and the Android bundle builds. Not yet run on a phone. |
 | M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | **done**: Worker live at `homechore-api.veenamounica.workers.dev`, D1 `homechore` (WEUR) seeded with 2 members and 10 chores; app in use on Android. |
 | M5 | Morning digest: cron + Resend + digest_log + preview | **done**: hourly cron deployed; one email per member with idempotency keys; `/api/digest/preview` and `/api/digest/test` |
-| M6 | Weekly digest, completion stats, push notifications via Expo | |
+| M6 | Weekly digest, completion stats, push notifications via Expo | **built**: API, migration and app done; needs Firebase/FCM setup and a new APK |
 | M7 | Web app, email OTP sign-in, invites (public multi-user) | later |
