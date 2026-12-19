@@ -4,6 +4,7 @@ import type { AppEnv, AppOptions } from "./env";
 import { requireAuth } from "./lib/auth";
 import { ApiError, errorHandler } from "./lib/errors";
 import { chores } from "./routes/chores";
+import { digestRoutes } from "./routes/digest";
 import { household } from "./routes/household";
 
 export function createApp(options: AppOptions = {}) {
@@ -24,6 +25,7 @@ export function createApp(options: AppOptions = {}) {
   app.use("/api/*", requireAuth(options));
   app.route("/api", household);
   app.route("/api", chores);
+  app.route("/api", digestRoutes(options.sender));
 
   return app;
 }

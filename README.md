@@ -50,7 +50,10 @@ Wrangler authenticates with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` i
 cd apps/api
 npm run db:migrate:remote     # after adding a migration
 npm run deploy
+npx wrangler secret put RESEND_API_KEY   # once; the morning digest needs it
 ```
+
+The digest goes out at the household's `digestHour` (default 07:00 local; an hourly cron checks). Until a domain is verified in Resend, it only reaches the Resend account's own email address.
 
 Android APK (built on Expo's servers, then installed directly on the phone):
 
@@ -74,5 +77,7 @@ npx eas-cli@latest build -p android --profile preview
 | POST | `/api/chores/:id/postpone` | `{days}` |
 | GET | `/api/chores/:id/completions` | history, newest first (`?limit=`) |
 | DELETE | `/api/completions/:id` | undo: restores the previous due date exactly |
+| POST | `/api/digest/preview` | today's digest email (`email: null` if nothing is due), not sent |
+| POST | `/api/digest/test` | sends today's digest to the caller now; 409 if nothing is due |
 
 Errors look like `{ "error": { "code", "message", "details?" } }`. Status codes: 400 invalid input, 401 bad token, 404 not found, and 409 when someone else changed the chore at the same moment (refresh and retry).

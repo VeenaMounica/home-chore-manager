@@ -144,15 +144,17 @@ DELETE /api/completions/:id             undo
 GET    /api/chores/:id/history?limit=
 PATCH  /api/household                   timezone, digest_hour
 POST   /api/digest/preview              renders today's email without sending it
+POST   /api/digest/test                 sends today's email to the caller only (doesn't touch digest_log)
 ```
 Writes run inside `env.DB.batch()`, so the completion row and the chore update commit together.
 
 ## Cron and email (M5)
 The hourly cron (`0 * * * *`, UTC) works out each household's local hour.
-- **When to send:** once the local hour is ≥ `digest_hour`, it claims a `digest_log` row for (household, 'daily', local date). A sent or skipped row stops repeats; a failed row is retried the next hour.
-- **What it sends:** a query for chores with `next_due_date <= today`. If there are none, it marks 'skipped' and sends nothing. Otherwise it calls Resend with `Idempotency-Key: household:kind:date`.
-- **Recipients:** members with `email_digest = 1`.
-- **Until a domain is verified,** the recipient list is limited to the Resend account email, controlled by the `DIGEST_ALLOWLIST` var.
+- **When to send:** when the local hour is in `[digest_hour, digest_hour + 4)`, it claims a `digest_log` row for (household, 'daily', local date) with `INSERT … ON CONFLICT DO UPDATE`. A sent or skipped row stops repeats. A failed row, or one stuck in 'pending' for 30+ minutes, is retried the next hour. After the 4-hour catch-up window that day is given up.
+- **What it sends:** chores with `next_due_date <= today`, rendered by `src/digest/render.ts` (subject like "3 chores to do today (1 overdue)"). If there are none, it marks 'skipped' and sends nothing.
+- **Recipients:** members with `email_digest = 1`, **one email each**, with `Idempotency-Key: household:daily:date:userId`. One rejected address doesn't block the others: if at least one send succeeds the row is 'sent' (failures are kept in `digest_log.error`), so nobody gets a second copy.
+- **Until a domain is verified,** Resend (`onboarding@resend.dev`) only delivers to the Resend account email. Sends to anyone else fail and are recorded; nothing else breaks. After verifying a domain, change `MAIL_FROM` in `wrangler.jsonc` and redeploy.
+- **Config:** `MAIL_FROM` var in `wrangler.jsonc`; `RESEND_API_KEY` is a Worker secret. Without the key the cron records 'failed' and retries each hour.
 
 ## Mobile app (M3)
 - **Stack:** Expo SDK 58, Expo Router (file-based: `index` Today, `chore/[id]`, `chore/new`, `settings`, `connect`), TanStack Query, `expo-secure-store`, `expo-haptics`, `@expo/vector-icons` (Material Community) for icons, Inter via `@expo-google-fonts/inter`.
@@ -207,6 +209,6 @@ The seed sets everything due today. On day one, use *Done on…* to backdate the
 | M2 | Workspaces restructure; `apps/api` Worker + D1 migration + seed + token auth + routes + tests | **done**: 37 API tests in the Workers runtime |
 | M3 | `apps/mobile` rebuilt in the dark design; Connect, Today, Add/Edit, History, Settings | **done**: Expo SDK 58; checked on web against the local API, and the Android bundle builds. Not yet run on a phone. |
 | M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | **done**: Worker live at `homechore-api.veenamounica.workers.dev`, D1 `homechore` (WEUR) seeded with 2 members and 10 chores; app in use on Android. |
-| M5 | Morning digest: cron + Resend + digest_log + preview | |
+| M5 | Morning digest: cron + Resend + digest_log + preview | **done**: hourly cron deployed; one email per member with idempotency keys; `/api/digest/preview` and `/api/digest/test` |
 | M6 | Weekly digest, completion stats, push notifications via Expo | |
 | M7 | Web app, email OTP sign-in, invites (public multi-user) | later |

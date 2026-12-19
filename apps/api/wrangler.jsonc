@@ -11,6 +11,12 @@
       "database_id": "bc3ba8f5-2d7c-4859-a78e-83061f985676",
       "migrations_dir": "migrations"
     }
-  ]
-  // M5 adds: "triggers": { "crons": ["0 * * * *"] }, vars for Resend, and the RESEND_API_KEY secret.
+  ],
+  // Hourly, in UTC. The handler checks each household's local digest hour, so daylight saving is handled.
+  "triggers": { "crons": ["0 * * * *"] },
+  "vars": {
+    // onboarding@resend.dev only delivers to the Resend account's own address. Switch once a domain is verified.
+    "MAIL_FROM": "HomeChore <onboarding@resend.dev>"
+  }
+  // Secret, not in this file: RESEND_API_KEY (set with `npx wrangler secret put RESEND_API_KEY`).
 }

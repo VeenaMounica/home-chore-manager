@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { createApp } from "../src/app";
+import type { OutgoingEmail, Sender } from "../src/digest/send";
 import { generateToken, hashToken } from "../src/lib/tokens";
 
 /** Mutable clock shared by the app under test. Default: 08:00 in Berlin on 2026-12-17. */
@@ -8,7 +9,16 @@ export const setNow = (iso: string) => {
   clock.now = new Date(iso);
 };
 
-const app = createApp({ now: () => clock.now });
+/** Fake email sender: records every email; `failFor` makes sends to those addresses fail. */
+export const outbox: OutgoingEmail[] = [];
+export const mail = { failFor: new Set<string>() };
+export const fakeSender: Sender = async (email) => {
+  if (mail.failFor.has(email.to)) return { ok: false, error: "simulated failure" };
+  outbox.push(email);
+  return { ok: true, id: `email-${outbox.length}` };
+};
+
+const app = createApp({ now: () => clock.now, sender: fakeSender });
 
 export interface Fixture {
   householdId: string;
