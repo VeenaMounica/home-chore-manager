@@ -8,6 +8,8 @@ export interface Bindings {
   RESEND_API_KEY?: string;
   /** Sender, e.g. "HomeChore <onboarding@resend.dev>" until a domain is verified. */
   MAIL_FROM: string;
+  /** Per-IP limit for the public sign-in endpoints (Workers rate limiting binding). Optional in dev. */
+  AUTH_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
 }
 
 /** Who is calling, resolved from the bearer token. */
@@ -18,6 +20,8 @@ export interface AuthContext {
   householdId: string;
   role: "owner" | "member";
   timezone: string;
+  /** Hash of the token used for this request ("this device"). */
+  tokenHash: string;
 }
 
 export interface AppEnv {

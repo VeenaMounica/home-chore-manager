@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMe, useTestPush, useUpdateHousehold, useUpdateMe } from "../src/api/hooks";
 import { useSnackbar } from "../src/components/Snackbar";
 import { Button, Centered, Chip, Divider, Field, Icon, Text, TextField } from "../src/components/ui";
+import { Devices, Invites, PairDevice } from "../src/components/Account";
 import { disablePush, enablePush, pushSupported, storedPushToken } from "../src/push";
 import { useSession } from "../src/session";
 import { colors, radius, space } from "../src/theme";
@@ -17,7 +18,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const snackbar = useSnackbar();
-  const { session, disconnect } = useSession();
+  const { session, signOut } = useSession();
   const { data: me, isPending } = useMe();
   const update = useUpdateHousehold();
   const updateMe = useUpdateMe();
@@ -182,14 +183,19 @@ export default function SettingsScreen() {
         </View>
       </Field>
 
-      <Field label="This phone" hint={session?.baseUrl}>
+      <Invites members={h.members} meId={me.user.id} isOwner={me.user.role === "owner"} householdName={h.name} />
+
+      <PairDevice />
+
+      <Devices />
+
+      <Field label="This device" hint={session?.baseUrl}>
         <Button
-          title="Disconnect"
+          title="Sign out"
           kind="danger"
-          icon="link-variant"
+          icon="logout"
           onPress={async () => {
-            await disablePush(session);
-            await disconnect();
+            await signOut();
             router.replace("/connect");
           }}
         />

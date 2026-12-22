@@ -47,7 +47,14 @@ Cloudflare Access is built around browser cookies and doesn't fit a native app w
 - In the app, a **"Connect"** screen on first launch takes the token (paste it, or scan a QR code later) and stores it in `expo-secure-store`.
 - Every `/api/*` request sends `Authorization: Bearer <token>`. The middleware hashes the token, looks up the user and their household, and updates `last_used_at`. A missing or unknown token gets a 401.
 - To revoke a lost phone's access, delete its row.
-- **Later (multi-user):** add email OTP sign-in. It issues the same kind of token, so the middleware doesn't change.
+- **M7, invite-only sign-in.** There is no sign-up. Every route ends in the same bearer token, so the middleware is unchanged.
+  - **Email code:** 6 digits, 10 minutes, newest only, 5 wrong guesses burn it, at most 3 per person per 15 minutes. `/auth/email/start` answers the same for unknown addresses. Until a Resend domain is verified it only reaches the owner.
+  - **Join codes:** 8 characters from a 32-letter alphabet without look-alikes ("ABCD-EFGH", 40 bits), single use, stored hashed in `sign_in_codes`.
+    - *Pairing* (`/auth/pair`, 10 minutes) signs another device in as yourself.
+    - *Invite* (`/invites`, 7 days, **owner only**) signs in another member, or adds a new person. Owner-only because an invite signs in *as* that person; a member making one for the owner would be a takeover.
+  - **Devices:** `/auth/devices` lists your tokens (id = first 16 hex chars of the hash, not secret) and lets you sign one out; `/auth/sign-out` forgets the current one.
+  - **Abuse limits:** a Workers rate-limit binding caps the public sign-in endpoints at 10 requests/minute per IP. Expired codes are deleted by the hourly cron a day after expiry.
+- **Web app:** the Expo web export is served by the same Worker as static assets (`run_worker_first: ["/api/*"]`, SPA fallback), so it calls the API on its own origin and needs no CORS. Tokens live in `localStorage` on web.
 
 ## D1 schema v1
 Compared with the earlier plan: `schedule_mode` and `anchor_date` are dropped (decision 2), and `api_tokens` is added.
@@ -221,4 +228,4 @@ The seed sets everything due today. On day one, use *Done on…* to backdate the
 | M4 | Deploy the Worker to workers.dev + remote D1; build an Android APK (EAS `preview` profile, internal distribution) and sideload it on both phones. No Play Store and no fees. | **done**: Worker live at `homechore-api.veenamounica.workers.dev`, D1 `homechore` (WEUR) seeded with 2 members and 10 chores; app in use on Android. |
 | M5 | Morning digest: cron + Resend + digest_log + preview | **done**: hourly cron deployed; one email per member with idempotency keys; `/api/digest/preview` and `/api/digest/test` |
 | M6 | Weekly digest, completion stats, push notifications via Expo | **built**: API, migration and app done; needs Firebase/FCM setup and a new APK |
-| M7 | Web app, email OTP sign-in, invites (public multi-user) | later |
+| M7 | Web app, email OTP sign-in, invites | **done**: invite-only; email codes, pairing and invite codes, devices; web app served from the Worker |

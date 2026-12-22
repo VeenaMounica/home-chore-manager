@@ -66,3 +66,22 @@ export interface StatsResponse {
   overdue: number;
   suggestions: RhythmSuggestion[];
 }
+
+export interface Device {
+  id: string;
+  label: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  current: boolean;
+}
+
+export interface JoinCode {
+  code: string;
+  expiresAt: string;
+}
+
+export interface Invite extends JoinCode {
+  link: string;
+  emailed: boolean;
+  member: { id: string; email: string; displayName: string | null };
+}

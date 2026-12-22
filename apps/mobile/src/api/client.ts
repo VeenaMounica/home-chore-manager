@@ -29,7 +29,7 @@ export async function apiRequest<T>(session: Session, method: string, path: stri
     res = await fetch(`${session.baseUrl}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${session.token}`,
+        ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -51,3 +51,7 @@ export async function apiRequest<T>(session: Session, method: string, path: stri
   }
   return json as T;
 }
+
+/** Calls a sign-in endpoint, which needs no token. */
+export const publicRequest = <T>(baseUrl: string, method: string, path: string, body?: unknown) =>
+  apiRequest<T>({ baseUrl: normalizeBaseUrl(baseUrl), token: "" }, method, path, body);

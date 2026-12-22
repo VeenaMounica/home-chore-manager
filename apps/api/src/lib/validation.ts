@@ -69,6 +69,22 @@ export const registerPushBody = z.strictObject({
 
 export const unregisterPushBody = z.strictObject({ token: expoPushToken });
 
+const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")).pipe(z.string().max(254));
+const deviceLabel = z.string().trim().max(60).optional();
+
+export const emailStartBody = z.strictObject({ email });
+export const emailVerifyBody = z.strictObject({
+  email,
+  code: z.string().trim().regex(/^\d{6}$/, "The code is 6 digits"),
+  deviceLabel,
+});
+export const redeemBody = z.strictObject({ code: z.string().trim().min(1).max(20), deviceLabel });
+
+export const inviteBody = z.union([
+  z.strictObject({ userId: z.string().min(1).max(64) }),
+  z.strictObject({ email, displayName: z.string().trim().min(1).max(60) }),
+]);
+
 /** Parses a JSON body (an empty body counts as `{}`) against a schema. */
 export async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
   const text = await c.req.text();

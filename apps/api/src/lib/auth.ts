@@ -61,6 +61,7 @@ export function requireAuth(options: AppOptions) {
       householdId: row.household_id,
       role: row.role,
       timezone: row.timezone,
+      tokenHash,
     };
     c.set("auth", auth);
     c.set("today", todayIn(row.timezone, instant));

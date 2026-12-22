@@ -39,11 +39,11 @@ npm run start                 # scan the QR code with Expo Go, or press "a" for 
 npm run web                   # quick look in a browser (development only)
 ```
 
-On the Connect screen, enter the API URL and your token. A phone on the same Wi-Fi can't reach `localhost`, so start the API with `npx wrangler dev --ip 0.0.0.0` and use your PC's LAN address, for example `http://192.168.1.20:8787`. Setting `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` pre-fills the URL.
+To sign in: email code, a code from Settings on a signed-in device ("Sign in another device"), or an invite. Under Advanced you can still paste a token. A phone on the same Wi-Fi can't reach `localhost`, so start the API with `npx wrangler dev --ip 0.0.0.0` and use your PC's LAN address, for example `http://192.168.1.20:8787`. Setting `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` pre-fills the URL.
 
 ## Deploy
 
-Production API: `https://homechore-api.veenamounica.workers.dev` (D1 database `homechore`, region WEUR).
+Production: `https://homechore-api.veenamounica.workers.dev`. The same Worker serves the API under `/api` and the web app everywhere else (D1 database `homechore`, region WEUR). `npm run deploy` builds the web app (`apps/mobile/dist`) first.
 Wrangler authenticates with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in `apps/api/.env`, which is git-ignored.
 
 ```powershell
@@ -87,6 +87,13 @@ npx eas-cli@latest build -p android --profile preview
 | PATCH | `/api/me` | `{emailDigest?, displayName?}` for the caller |
 | POST / DELETE | `/api/push-tokens` | `{token, platform}` / `{token}`: this phone's Expo push token |
 | POST | `/api/push/test` | pushes to the caller's phones now |
+| POST | `/api/auth/email/start` | `{email}`, no token. Emails a 6-digit code if the address is in a household (always answers `{ok:true}`) |
+| POST | `/api/auth/email/verify` | `{email, code, deviceLabel?}`, no token → `{token}` |
+| POST | `/api/auth/redeem` | `{code, deviceLabel?}`, no token. Pairing or invite code → `{token}` |
+| POST | `/api/auth/pair` | a 10-minute code that signs another device in as you |
+| POST | `/api/invites` | owner only: `{userId}` or `{email, displayName}` → 7-day code + link |
+| GET / DELETE | `/api/auth/devices`, `/api/auth/devices/:id` | your signed-in devices; sign one out |
+| POST | `/api/auth/sign-out` | forgets this device's token |
 | GET | `/api/stats` | `?days=7\|30\|90`: handled, byMember, onTime, active, overdue, suggestions |
 
 Errors look like `{ "error": { "code", "message", "details?" } }`. Status codes: 400 invalid input, 401 bad token, 404 not found, and 409 when someone else changed the chore at the same moment (refresh and retry).

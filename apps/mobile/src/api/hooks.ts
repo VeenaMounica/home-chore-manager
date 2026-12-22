@@ -21,6 +21,9 @@ import type {
   Household,
   MeResponse,
   StatsResponse,
+  Device,
+  Invite,
+  JoinCode,
 } from "./types";
 
 export const keys = {
@@ -28,6 +31,7 @@ export const keys = {
   chores: ["chores"] as const,
   history: (id: string) => ["history", id] as const,
   stats: ["stats"] as const,
+  devices: ["devices"] as const,
 };
 
 /** Bound API caller. A 401 means the token was revoked, so it disconnects. */
@@ -252,4 +256,36 @@ export function useUpdateMe() {
 export function useTestPush() {
   const api = useApi();
   return useMutation({ mutationFn: () => api<{ devices: number; title: string }>("POST", "/api/push/test") });
+}
+
+// ── Devices and invites ─────────────────────────────────────────────────────
+
+export function useDevices() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.devices, queryFn: () => api<{ devices: Device[] }>("GET", "/api/auth/devices") });
+}
+
+export function useRemoveDevice() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<null>("DELETE", `/api/auth/devices/${id}`),
+    onSettled: () => void qc.invalidateQueries({ queryKey: keys.devices }),
+  });
+}
+
+/** A code that signs another device in as you (10 minutes). */
+export function usePairCode() {
+  const api = useApi();
+  return useMutation({ mutationFn: () => api<JoinCode>("POST", "/api/auth/pair") });
+}
+
+/** An invite for an existing member (`userId`) or a new person (owner only). */
+export function useInvite() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { userId: string } | { email: string; displayName: string }) => api<Invite>("POST", "/api/invites", body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.me }),
+  });
 }

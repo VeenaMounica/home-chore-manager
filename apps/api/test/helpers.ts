@@ -70,7 +70,8 @@ export async function api<T = any>(
   const res = await app.request(
     path,
     { method, headers, body: opts.body === undefined ? null : JSON.stringify(opts.body) },
-    env,
+    // The per-IP sign-in limit would throttle the suite; it has its own test.
+    { ...env, AUTH_LIMITER: undefined },
   );
   const text = await res.text();
   return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
